@@ -213,7 +213,7 @@ func _build_wheels() -> void:
 			mesh.height = 0.25
 			wheel.mesh = mesh
 			wheel.rotation.z = PI * 0.5
-			wheel.position = ray.position + Vector3(0, 0.27, 0)
+			wheel.position = ray.position + Vector3(0, 0.34, 0)
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color(0.018, 0.02, 0.024)
 			mat.roughness = 0.9
