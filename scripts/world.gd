@@ -103,7 +103,7 @@ func _build_fallback_camera() -> void:
 	fallback_camera.fov = 72.0
 	add_child(fallback_camera)
 	fallback_camera.look_at(Vector3(0, 1, -18), Vector3.UP)
-	fallback_camera.current = true
+	fallback_camera.current = false
 
 func _build_world() -> void:
 	_box("Terrain", Vector3(0, -0.45, 0), Vector3(440, 0.7, 440), Color(0.16, 0.27, 0.19), true)
