@@ -242,7 +242,7 @@ func _tree(pos: Vector3) -> void:
 	add_child(crown)
 
 func _spawn_traffic() -> void:
-	var traffic_models := ["broadside", "longnote", "quickstep", "skipjack", "windshift"]
+	var traffic_models := ["mint-red-sports-car", "broadside", "longnote", "quickstep", "skipjack", "windshift"]
 	for i in range(8):
 		var traffic_car := Node3D.new()
 		traffic_car.name = "TrafficCar_%02d" % i
