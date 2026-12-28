@@ -88,12 +88,12 @@ jobs:
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/Project-Horizon-v1.5.apk
+          godot --headless --path . --export-debug "Android" build/Project-Horizon-v1.6.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Project-Horizon-v1.5-android
-          path: build/Project-Horizon-v1.5.apk
+          name: Project-Horizon-v1.6-android
+          path: build/Project-Horizon-v1.6.apk
           if-no-files-found: error
           retention-days: 14
