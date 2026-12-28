@@ -21,11 +21,10 @@ jobs:
           version: 4.4.1
           use-dotnet: false
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Godot export templates
         shell: bash
