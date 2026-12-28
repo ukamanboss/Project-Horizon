@@ -2,6 +2,7 @@ extends Node3D
 
 const CarScript = preload("res://scripts/car.gd")
 const HUDScript = preload("res://scripts/mobile_hud.gd")
+const CityDetailPack = preload("res://scripts/city_detail_pack.gd")
 
 var traffic: Array[Node3D] = []
 var traffic_routes: Array[PackedVector3Array] = []
@@ -116,6 +117,9 @@ func _build_world() -> void:
 		_box("Cross lane dash", Vector3(x, 0.1, 75), Vector3(5, 0.025, 0.18), Color(0.95, 0.88, 0.62), false)
 	_build_districts()
 	_build_landmarks()
+	var city_details := CityDetailPack.new()
+	city_details.name = "CityDetailPack"
+	add_child(city_details)
 
 func _build_districts() -> void:
 	var palette := [Color(0.29, 0.36, 0.43), Color(0.48, 0.42, 0.34), Color(0.24, 0.34, 0.39), Color(0.38, 0.39, 0.42)]
