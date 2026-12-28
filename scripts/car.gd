@@ -1,8 +1,8 @@
 extends RigidBody3D
 
-@export var engine_force := 1150.0
+@export var engine_force := 1850.0
 @export var brake_force := 1850.0
-@export var max_speed_kmh := 185.0
+@export var max_speed_kmh := 260.0
 @export var steering_angle := 0.48
 @export var suspension_rest := 0.48
 @export var suspension_travel := 0.28
@@ -18,7 +18,11 @@ var chase_camera: Camera3D
 var cockpit_camera: Camera3D
 var steer_value := 0.0
 var current_speed := 0.0
-var mobile_controls: Dictionary = {"accelerate": false, "brake": false, "steer_left": false, "steer_right": false, "handbrake": false}
+var gear_state := "D"
+var engine_audio: AudioStreamPlayer3D
+var engine_phase := 0.0
+var skid_particles: Array[GPUParticles3D] = []
+var mobile_controls: Dictionary = {"accelerate": false, "brake": false, "steer_left": false, "steer_right": false, "handbrake": false, "reverse": false}
 var handbrake_active := false
 var camera_mode := 0
 var body_paint: StandardMaterial3D
@@ -38,11 +42,14 @@ func _ready() -> void:
 		_build_body()
 		_build_wheels()
 	_build_cameras()
+	_build_audio()
+	_build_vfx()
 
 func _physics_process(delta: float) -> void:
 	# Deterministic arcade drivetrain: touch input directly changes chassis velocity.
 	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if mobile_controls["accelerate"] else 0.0)
 	var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if mobile_controls["brake"] else 0.0)
+	var reverse_input := Input.get_action_strength("reverse") > 0.1 or mobile_controls["reverse"]
 	handbrake_active = Input.get_action_strength("handbrake") > 0.1 or mobile_controls["handbrake"]
 	var steer_input := maxf(Input.get_action_strength("steer_right"), 1.0 if mobile_controls["steer_right"] else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if mobile_controls["steer_left"] else 0.0)
 	steer_value = move_toward(steer_value, steer_input, delta * 4.0)
@@ -51,17 +58,30 @@ func _physics_process(delta: float) -> void:
 	var forward_speed := linear_velocity.dot(forward)
 	var max_speed := max_speed_kmh / 3.6
 
-	if throttle > 0.0:
-		forward_speed = minf(forward_speed + 13.0 * throttle * delta, max_speed)
+	if reverse_input:
+		gear_state = "R"
+		if forward_speed > 0.5:
+			forward_speed = move_toward(forward_speed, 0.0, 30.0 * delta)
+		else:
+			forward_speed = maxf(forward_speed - 11.0 * delta, -12.5)
 	elif brake_input > 0.0:
-		forward_speed = move_toward(forward_speed, 0.0, 22.0 * brake_input * delta)
+		gear_state = "D" if forward_speed >= -0.1 else "R"
+		forward_speed = move_toward(forward_speed, 0.0, 28.0 * brake_input * delta)
+	elif throttle > 0.0:
+		gear_state = "D"
+		if forward_speed < -0.5:
+			forward_speed = move_toward(forward_speed, 0.0, 28.0 * delta)
+		else:
+			forward_speed = minf(forward_speed + 22.0 * throttle * delta, max_speed)
 	elif handbrake_active:
-		forward_speed = move_toward(forward_speed, 0.0, 12.0 * delta)
+		gear_state = "D" if forward_speed >= 0.0 else "R"
+		forward_speed = move_toward(forward_speed, 0.0, 18.0 * delta)
 	else:
-		forward_speed = move_toward(forward_speed, 0.0, 0.7 * delta)
+		gear_state = "R" if forward_speed < -0.1 else "D"
+		forward_speed = move_toward(forward_speed, 0.0, 0.45 * delta)
 
 	var side_speed := linear_velocity.dot(right)
-	var grip := 7.0 if not handbrake_active else 2.2
+	var grip := 9.5 if not handbrake_active else 2.0
 	var vertical_speed := linear_velocity.y
 	var horizontal_velocity := forward * forward_speed
 	horizontal_velocity -= right * side_speed * minf(grip * delta, 1.0)
@@ -74,6 +94,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		angular_velocity.y = move_toward(angular_velocity.y, 0.0, delta * 2.0)
 	current_speed = absf(forward_speed) * 3.6
+	for particles in skid_particles:
+		particles.emitting = (handbrake_active and current_speed > 12.0) or absf(side_speed) > 5.0
 
 	# Animate wheel visuals and steering.
 	for i in range(wheel_visuals.size()):
@@ -83,6 +105,7 @@ func _physics_process(delta: float) -> void:
 		wheel.rotate_object_local(Vector3.RIGHT, absf(forward_speed) * delta * 2.2)
 
 func _process(delta: float) -> void:
+	_update_engine_audio()
 	if camera_pivot:
 		var target := global_position + Vector3(0, 2.1, 0)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(target, 1.0 - exp(-5.5 * delta))
@@ -94,6 +117,9 @@ func set_mobile_control(action: String, pressed: bool) -> void:
 
 func get_speed_kmh() -> int:
 	return int(round(current_speed))
+
+func get_gear_display() -> String:
+	return gear_state
 
 func cycle_paint() -> void:
 	paint_index = (paint_index + 1) % paint_colors.size()
@@ -110,7 +136,7 @@ func _build_collision() -> void:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.92, 0.62, 4.25)
 	collision.shape = shape
-	collision.position.y = 0.62
+	collision.position.y = 0.40
 	add_child(collision)
 
 func _build_imported_car() -> bool:
@@ -187,7 +213,7 @@ func _build_wheels() -> void:
 			mesh.height = 0.25
 			wheel.mesh = mesh
 			wheel.rotation.z = PI * 0.5
-			wheel.position = ray.position + Vector3(0, 0.55, 0)
+			wheel.position = ray.position + Vector3(0, 0.27, 0)
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color(0.018, 0.02, 0.024)
 			mat.roughness = 0.9
@@ -237,3 +263,65 @@ func _add_box(pos: Vector3, size: Vector3, color: Color, metallic: float, roughn
 	mat.roughness = roughness
 	mesh.material_override = mat
 	add_child(mesh)
+
+func _build_audio() -> void:
+	var engine_audio_stream := AudioStreamGenerator.new()
+	engine_audio_stream.mix_rate = 22050.0
+	engine_audio_stream.buffer_length = 0.25
+	engine_audio = AudioStreamPlayer3D.new()
+	engine_audio.name = "ProceduralEngineAudio"
+	engine_audio.stream = engine_audio_stream
+	engine_audio.volume_db = -9.0
+	engine_audio.unit_size = 18.0
+	add_child(engine_audio)
+	engine_audio.play()
+
+func _update_engine_audio() -> void:
+	if not is_instance_valid(engine_audio):
+		return
+	var playback := engine_audio.get_stream_playback() as AudioStreamGeneratorPlayback
+	if playback == null:
+		return
+	var available := playback.get_frames_available()
+	if available <= 0:
+		return
+	var mix_rate := 22050.0
+	var frames := mini(available, 512)
+	var buffer := PackedVector2Array()
+	buffer.resize(frames)
+	var speed_ratio := clampf(current_speed / max_speed_kmh, 0.0, 1.0)
+	var throttle_on := mobile_controls["accelerate"] or Input.get_action_strength("accelerate") > 0.1
+	var frequency := 48.0 + speed_ratio * 105.0 + (18.0 if throttle_on else 0.0)
+	var volume := 0.045 + speed_ratio * 0.045
+	for i in range(frames):
+		engine_phase += TAU * frequency / mix_rate
+		if engine_phase > TAU:
+			engine_phase = fmod(engine_phase, TAU)
+		var sample := (sin(engine_phase) + 0.28 * sin(engine_phase * 2.0) + 0.10 * sin(engine_phase * 3.0)) * volume
+		buffer[i] = Vector2(sample, sample)
+	playback.push_buffer(buffer)
+
+func _build_vfx() -> void:
+	for side in [-0.78, 0.78]:
+		var particles := GPUParticles3D.new()
+		particles.name = "RearTyreDustVFX"
+		particles.position = Vector3(side, 0.24, 1.48)
+		particles.amount = 28
+		particles.lifetime = 0.65
+		particles.emitting = false
+		var process_material := ParticleProcessMaterial.new()
+		process_material.direction = Vector3(0.0, 1.0, 0.0)
+		process_material.spread = 32.0
+		process_material.initial_velocity_min = 0.6
+		process_material.initial_velocity_max = 2.4
+		process_material.gravity = Vector3(0.0, 1.2, 0.0)
+		process_material.scale_min = 0.08
+		process_material.scale_max = 0.22
+		process_material.color = Color(0.48, 0.5, 0.52, 0.62)
+		particles.process_material = process_material
+		var particle_mesh := SphereMesh.new()
+		particle_mesh.radius = 0.12
+		particle_mesh.height = 0.24
+		particles.draw_pass_1 = particle_mesh
+		add_child(particles)
+		skid_particles.append(particles)
