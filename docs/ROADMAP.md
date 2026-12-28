@@ -24,3 +24,6 @@
 
 ## Verification policy
 CI export success proves project import/export, not gameplay quality. A release candidate must also pass APK integrity checks and on-device installation, touch-input, physics, thermal and performance tests.
+
+
+Build validation trigger: source feature integration commit 5a063572.
