@@ -5,6 +5,11 @@ const HUDScript = preload("res://scripts/mobile_hud.gd")
 
 var traffic: Array[Node3D] = []
 var traffic_routes: Array[PackedVector3Array] = []
+var race_started := false
+var race_checkpoint_index := 0
+var race_elapsed := 0.0
+var race_points: Array[Vector3] = [Vector3(0, 1, -165), Vector3(0, 1, -65), Vector3(0, 1, 75), Vector3(0, 1, 165)]
+var hud_ref: CanvasLayer
 
 func _ready() -> void:
 	_setup_input()
@@ -12,8 +17,8 @@ func _ready() -> void:
 	_build_world()
 	_spawn_player()
 	_spawn_traffic()
-	var hud := HUDScript.new()
-	add_child(hud)
+	hud_ref = HUDScript.new()
+	add_child(hud_ref)
 
 func _setup_input() -> void:
 	for action in ["accelerate", "brake", "steer_left", "steer_right", "handbrake"]:
@@ -21,6 +26,16 @@ func _setup_input() -> void:
 			InputMap.add_action(action, 0.2)
 
 func _process(delta: float) -> void:
+	if race_started:
+		race_elapsed += delta
+		var player := get_node_or_null("PlayerCar")
+		if player and player.global_position.distance_to(race_points[race_checkpoint_index]) < 11.0:
+			race_checkpoint_index += 1
+			if race_checkpoint_index >= race_points.size():
+				race_started = false
+				if is_instance_valid(hud_ref): hud_ref.set_race_status("FINISH  %.2f s" % race_elapsed)
+			else:
+				if is_instance_valid(hud_ref): hud_ref.set_race_status("CHECKPOINT %d/%d  %.1f s" % [race_checkpoint_index, race_points.size(), race_elapsed])
 	for i in range(traffic.size()):
 		var car := traffic[i]
 		var route := traffic_routes[i]
@@ -38,6 +53,12 @@ func _process(delta: float) -> void:
 		car.global_position += direction.normalized() * delta * (7.0 + float(i % 4) * 1.5)
 		if direction.length() > 0.1:
 			car.look_at(car.global_position + direction, Vector3.UP)
+
+func start_race() -> void:
+	race_started = true
+	race_checkpoint_index = 0
+	race_elapsed = 0.0
+	if is_instance_valid(hud_ref): hud_ref.set_race_status("CHECKPOINT 1/%d" % race_points.size())
 
 func _spawn_player() -> void:
 	var car := RigidBody3D.new()

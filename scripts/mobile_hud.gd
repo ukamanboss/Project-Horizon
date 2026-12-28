@@ -3,6 +3,22 @@ extends CanvasLayer
 var player: Node3D
 var speed_label: Label
 var gear_label: Label
+var race_label: Label
+var minimap: MiniMap
+
+class MiniMap extends Control:
+	var player_ref: Node3D
+	func _draw() -> void:
+		var center := size * 0.5
+		draw_circle(center, minf(size.x, size.y) * 0.48, Color(0.015, 0.035, 0.055, 0.82))
+		draw_line(center + Vector2(-size.x * 0.42, 0), center + Vector2(size.x * 0.42, 0), Color(0.48, 0.56, 0.62), 5.0)
+		draw_line(center + Vector2(0, -size.y * 0.42), center + Vector2(0, size.y * 0.42), Color(0.48, 0.56, 0.62), 5.0)
+		draw_line(center + Vector2(-size.x * 0.42, -size.y * 0.30), center + Vector2(size.x * 0.42, -size.y * 0.30), Color(0.3, 0.38, 0.42), 2.0)
+		draw_line(center + Vector2(-size.x * 0.42, size.y * 0.30), center + Vector2(size.x * 0.42, size.y * 0.30), Color(0.3, 0.38, 0.42), 2.0)
+		if is_instance_valid(player_ref):
+			var p := Vector2(player_ref.global_position.x / 420.0, player_ref.global_position.z / 420.0)
+			draw_circle(center + Vector2(p.x * size.x, p.y * size.y), 5.5, Color(0.2, 0.9, 1.0))
+		draw_arc(center, minf(size.x, size.y) * 0.48, 0, TAU, 48, Color(0.35, 0.72, 0.92, 0.9), 2.0)
 var minimap: Control
 
 func _ready() -> void:
@@ -10,6 +26,8 @@ func _ready() -> void:
 	_build_hud()
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(minimap):
+		minimap.queue_redraw()
 	if is_instance_valid(player) and player.has_method("get_speed_kmh"):
 		speed_label.text = "%03d" % player.get_speed_kmh()
 		gear_label.text = "R" if player.get_speed_kmh() < 1 and Input.is_action_pressed("brake") else "D"
@@ -48,6 +66,31 @@ func _build_hud() -> void:
 	_add_hold_button(root, "BRAKE", Vector2(0.69, 0.82), Vector2(0.82, 0.96), "brake", Color(0.42, 0.12, 0.1, 0.9))
 	_add_hold_button(root, "GO", Vector2(0.835, 0.77), Vector2(0.97, 0.96), "accelerate", Color(0.08, 0.38, 0.24, 0.92))
 	_add_hold_button(root, "HANDBRAKE", Vector2(0.52, 0.86), Vector2(0.675, 0.96), "handbrake", Color(0.26, 0.2, 0.08, 0.9))
+	minimap = MiniMap.new()
+	minimap.anchor_left = 1.0
+	minimap.anchor_right = 1.0
+	minimap.anchor_top = 0.20
+	minimap.anchor_bottom = 0.20
+	minimap.offset_left = -126
+	minimap.offset_right = -18
+	minimap.offset_top = 0
+	minimap.offset_bottom = 108
+	minimap.player_ref = player
+	root.add_child(minimap)
+	race_label = Label.new()
+	race_label.text = "FREE DRIVE"
+	race_label.anchor_left = 0.5
+	race_label.anchor_right = 0.5
+	race_label.offset_left = -90
+	race_label.offset_right = 90
+	race_label.offset_top = 20
+	race_label.offset_bottom = 48
+	race_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	race_label.add_theme_font_size_override("font_size", 15)
+	race_label.add_theme_color_override("font_color", Color(0.8, 0.94, 1.0))
+	root.add_child(race_label)
+	_add_action_button(root, "RACE", Vector2(0.36, 0.88), Vector2(0.49, 0.97), _start_race)
+	_add_action_button(root, "GARAGE", Vector2(0.36, 0.08), Vector2(0.49, 0.17), _cycle_paint)
 	_add_action_button(root, "CAM", Vector2(0.83, 0.08), Vector2(0.97, 0.17), _switch_camera)
 	_add_action_button(root, "RESET", Vector2(0.035, 0.08), Vector2(0.15, 0.17), _reset_car)
 
@@ -76,6 +119,21 @@ func _add_hold_button(parent: Control, title: String, a: Vector2, b: Vector2, ac
 	button.button_down.connect(func(): Input.action_press(action))
 	button.button_up.connect(func(): Input.action_release(action))
 	parent.add_child(button)
+
+func _start_race() -> void:
+	var world := get_parent()
+	if world.has_method("start_race"):
+		world.start_race()
+
+func _cycle_paint() -> void:
+	if is_instance_valid(player) and player.has_method("cycle_paint"):
+		player.cycle_paint()
+
+func set_race_status(value: String) -> void:
+	if is_instance_valid(race_label):
+		race_label.text = value
+	if is_instance_valid(minimap):
+		minimap.queue_redraw()
 
 func _switch_camera() -> void:
 	if is_instance_valid(player):

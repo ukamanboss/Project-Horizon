@@ -20,6 +20,9 @@ var steer_value := 0.0
 var current_speed := 0.0
 var handbrake_active := false
 var camera_mode := 0
+var body_paint: StandardMaterial3D
+var paint_index := 0
+var paint_colors := [Color(0.72, 0.035, 0.025), Color(0.04, 0.22, 0.72), Color(0.82, 0.78, 0.66), Color(0.06, 0.07, 0.08), Color(0.08, 0.48, 0.29)]
 
 func _ready() -> void:
 	mass = 1320.0
@@ -93,6 +96,11 @@ func _process(delta: float) -> void:
 func get_speed_kmh() -> int:
 	return int(round(current_speed))
 
+func cycle_paint() -> void:
+	paint_index = (paint_index + 1) % paint_colors.size()
+	if body_paint:
+		body_paint.albedo_color = paint_colors[paint_index]
+
 func toggle_camera() -> void:
 	camera_mode = (camera_mode + 1) % 2
 	chase_camera.current = camera_mode == 0
@@ -105,7 +113,14 @@ func _build_body() -> void:
 	collision.shape = shape
 	collision.position.y = 0.62
 	add_child(collision)
+	body_paint = StandardMaterial3D.new()
+	body_paint.albedo_color = paint_colors[paint_index]
+	body_paint.metallic = 0.72
+	body_paint.roughness = 0.24
 	_add_box(Vector3(0, 0.62, 0), Vector3(2.0, 0.58, 4.15), Color(0.72, 0.035, 0.025), 0.28, 0.32)
+	for child in get_children():
+		if child is MeshInstance3D and child.mesh is BoxMesh and child.position == Vector3(0, 0.62, 0):
+			child.material_override = body_paint
 	_add_box(Vector3(0, 1.12, -0.24), Vector3(1.52, 0.56, 1.92), Color(0.055, 0.12, 0.17), 0.18, 0.16)
 	_add_box(Vector3(0, 0.42, -2.08), Vector3(1.55, 0.14, 0.12), Color(1.0, 0.82, 0.52), 0.1, 0.25)
 	_add_box(Vector3(0, 0.42, 2.08), Vector3(1.55, 0.14, 0.12), Color(0.95, 0.015, 0.01), 0.1, 0.25)
