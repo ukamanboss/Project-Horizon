@@ -5,7 +5,7 @@ config_version=5
 config/name="Project Horizon"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="Project Horizon 1.5 — CC0 modular 3D city and sports cars."
+config/description="Project Horizon 1.6 — player car visibility and imported model normalization."
 
 [display]
 window/size/viewport_width=1280
