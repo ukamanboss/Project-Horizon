@@ -19,7 +19,6 @@ class MiniMap extends Control:
 			var p := Vector2(player_ref.global_position.x / 420.0, player_ref.global_position.z / 420.0)
 			draw_circle(center + Vector2(p.x * size.x, p.y * size.y), 5.5, Color(0.2, 0.9, 1.0))
 		draw_arc(center, minf(size.x, size.y) * 0.48, 0, TAU, 48, Color(0.35, 0.72, 0.92, 0.9), 2.0)
-var minimap: Control
 
 func _ready() -> void:
 	player = get_parent().get_node_or_null("PlayerCar")
