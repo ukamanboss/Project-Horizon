@@ -1,25 +1,23 @@
 # Project Horizon
 
-A mobile-first 3D open-world driving prototype built with Godot 4.
+Project Horizon is a mobile-first 3D driving game prototype built with Godot 4.4.
 
-## Current prototype
-- Procedurally generated small city block and road layout
-- Player sports car with acceleration, braking and steering
-- Touchscreen driving controls
-- Follow camera, sky environment and directional lighting
-- Android-oriented GL Compatibility renderer
+## Combined upgrade foundation
+- Rigid-body car controller with four raycast suspension points, spring/damper response, lateral grip, braking and handbrake behavior.
+- Chase and cockpit camera modes.
+- Expanded procedural city district, boulevard network, park, landmark tower and basic ambient traffic.
+- Multi-touch hold controls for steering, throttle, brake and handbrake, plus camera and reset actions.
+- Android arm64 export target and GL Compatibility renderer for mobile reach.
 
-## Open on Android
-1. Install Godot Editor for Android from the official Godot site / Play Store listing where available.
-2. Clone this repository or download its source ZIP.
-3. Import the folder containing `project.godot` in Godot 4.4 or later.
-4. Open `scenes/main.tscn` and run the project.
-
-## Build status
-This is source code, not an APK. An installable APK will only be announced after an Android export workflow completes successfully. Android export requires matching Godot export templates and Android SDK setup.
+## Important quality note
+This is a feature-rich prototype foundation, not a finished AAA game. Vehicle tuning, traffic collision/AI, minimap navigation, garage, race progression, save data, high-detail authored assets, and real-device performance profiling remain further production tasks. Visual quality depends on original 3D assets and device capability.
 
 ## Controls
-- GO: accelerate
-- BRAKE: brake / reverse
-- LEFT / RIGHT: steer
-- Keyboard: W/S and A/D
+- GO: throttle
+- BRAKE: brake
+- LEFT / RIGHT: steering
+- HANDBRAKE: rear grip reduction / handbrake
+- CAM: chase/cockpit camera
+- RESET: return car to start
+
+Keyboard: W/S and A/D.

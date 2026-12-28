@@ -3,72 +3,167 @@ extends Node3D
 const CarScript = preload("res://scripts/car.gd")
 const HUDScript = preload("res://scripts/mobile_hud.gd")
 
+var traffic: Array[Node3D] = []
+var traffic_routes: Array[PackedVector3Array] = []
+
 func _ready() -> void:
+	_setup_input()
 	_build_environment()
 	_build_world()
-	var car = CharacterBody3D.new()
-	car.name = "PlayerCar"
-	car.set_script(CarScript)
-	add_child(car)
-	car.position = Vector3(0, 0.8, 8)
-	var hud = Control.new()
-	hud.set_script(HUDScript)
+	_spawn_player()
+	_spawn_traffic()
+	var hud := HUDScript.new()
 	add_child(hud)
 
+func _setup_input() -> void:
+	for action in ["accelerate", "brake", "steer_left", "steer_right", "handbrake"]:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action, 0.2)
+
+func _process(delta: float) -> void:
+	for i in range(traffic.size()):
+		var car := traffic[i]
+		var route := traffic_routes[i]
+		if route.size() < 2:
+			continue
+		var target := route[1]
+		var direction := target - car.global_position
+		if direction.length() < 2.5:
+			var first := route[0]
+			route.remove_at(0)
+			route.append(first)
+			traffic_routes[i] = route
+			target = route[1]
+			direction = target - car.global_position
+		car.global_position += direction.normalized() * delta * (7.0 + float(i % 4) * 1.5)
+		if direction.length() > 0.1:
+			car.look_at(car.global_position + direction, Vector3.UP)
+
+func _spawn_player() -> void:
+	var car := RigidBody3D.new()
+	car.name = "PlayerCar"
+	car.set_script(CarScript)
+	car.position = Vector3(0, 0.8, 12)
+	add_child(car)
+
 func _build_environment() -> void:
-	var env = WorldEnvironment.new()
-	var e = Environment.new()
-	e.background_mode = Environment.BG_SKY
-	e.sky = Sky.new()
-	e.sky.sky_material = ProceduralSkyMaterial.new()
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.68, 0.74, 0.86)
-	e.ambient_light_energy = 0.65
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.05
-	env.environment = e
-	add_child(env)
-	var sun = DirectionalLight3D.new()
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.08, 0.22, 0.42)
+	sky_mat.sky_horizon_color = Color(0.72, 0.82, 0.92)
+	sky_mat.ground_bottom_color = Color(0.08, 0.1, 0.12)
+	sky_mat.ground_horizon_color = Color(0.42, 0.48, 0.52)
+	env.sky.sky_material = sky_mat
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.65, 0.73, 0.86)
+	env.ambient_light_energy = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.1
+	env.ssao_enabled = true
+	env.ssil_enabled = true
+	env.glow_enabled = true
+	world_env.environment = env
+	add_child(world_env)
+	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	add_child(sun)
 
 func _build_world() -> void:
-	_box("Ground", Vector3(0, -0.35, 0), Vector3(180, 0.5, 180), Color(0.20, 0.34, 0.22))
-	_box("Main road", Vector3(0, 0, 0), Vector3(15, 0.12, 180), Color(0.075, 0.085, 0.10))
-	_box("Cross road", Vector3(0, 0.01, -32), Vector3(180, 0.13, 12), Color(0.075, 0.085, 0.10))
-	for z in range(-80, 81, 12):
-		_box("Lane marking", Vector3(0, 0.08, z), Vector3(0.18, 0.025, 5), Color(0.95, 0.91, 0.72))
-	for side in [-1, 1]:
-		for i in range(7):
-			var z = -66 + i * 21
-			var h = 8.0 + float((i * 7 + int(side * 3)) % 5) * 3.2
-			var w = 7.0 + float(i % 3) * 2.0
-			var x = side * (18.0 + float(i % 2) * 8.0)
-			var color = [Color(0.48,0.54,0.60), Color(0.62,0.57,0.48), Color(0.38,0.49,0.55)][i % 3]
-			_box("City block", Vector3(x, h * 0.5, z), Vector3(w, h, 10), color)
-			for floor_i in range(int(h / 3.0)):
-				for win in range(2):
-					_box("Window", Vector3(x - w * 0.22 + win * w * 0.44, 1.8 + floor_i * 3.0, z + 5.06), Vector3(1.1, 1.0, 0.06), Color(0.35,0.65,0.78))
-	_box("Horizon ridge", Vector3(0, 5, -105), Vector3(220, 10, 20), Color(0.24,0.34,0.31))
+	_box("Terrain", Vector3(0, -0.45, 0), Vector3(440, 0.7, 440), Color(0.16, 0.27, 0.19), true)
+	_box("Main boulevard", Vector3(0, 0, 0), Vector3(18, 0.14, 420), Color(0.045, 0.052, 0.062), true)
+	_box("North avenue", Vector3(0, 0.02, -65), Vector3(420, 0.15, 16), Color(0.045, 0.052, 0.062), true)
+	_box("South avenue", Vector3(0, 0.02, 75), Vector3(420, 0.15, 16), Color(0.045, 0.052, 0.062), true)
+	for z in range(-200, 201, 12):
+		_box("Lane dash", Vector3(0, 0.09, z), Vector3(0.2, 0.025, 5), Color(0.95, 0.88, 0.62), false)
+	for x in range(-190, 191, 12):
+		_box("Cross lane dash", Vector3(x, 0.1, -65), Vector3(5, 0.025, 0.18), Color(0.95, 0.88, 0.62), false)
+		_box("Cross lane dash", Vector3(x, 0.1, 75), Vector3(5, 0.025, 0.18), Color(0.95, 0.88, 0.62), false)
+	_build_districts()
+	_build_landmarks()
 
-func _box(label: String, pos: Vector3, size: Vector3, color: Color) -> void:
-	var body = StaticBody3D.new()
-	body.name = label
-	body.position = pos
-	var mesh = MeshInstance3D.new()
-	var box = BoxMesh.new()
+func _build_districts() -> void:
+	var palette := [Color(0.29, 0.36, 0.43), Color(0.48, 0.42, 0.34), Color(0.24, 0.34, 0.39), Color(0.38, 0.39, 0.42)]
+	for side in [-1, 1]:
+		for i in range(15):
+			var z := -190.0 + float(i) * 26.0
+			var x := float(side) * (24.0 + float(i % 3) * 8.0)
+			var h := 10.0 + float((i * 13 + side * 7) % 8) * 3.8
+			var w := 9.0 + float(i % 3) * 3.0
+			var color: Color = palette[i % palette.size()]
+			_box("Building", Vector3(x, h * 0.5, z), Vector3(w, h, 13), color, true)
+			for floor_index in range(int(h / 3.0)):
+				for window_index in range(2):
+					_box("Facade glass", Vector3(x - w * 0.23 + window_index * w * 0.46, 1.8 + floor_index * 3.0, z + 6.56), Vector3(1.35, 1.0, 0.07), Color(0.18, 0.48, 0.64), false)
+			_box("Sidewalk", Vector3(x, 0.12, z + 10.5), Vector3(w + 5, 0.22, 3), Color(0.39, 0.41, 0.39), true)
+
+func _build_landmarks() -> void:
+	_box("Horizon tower", Vector3(-62, 34, -105), Vector3(18, 68, 18), Color(0.12, 0.2, 0.27), true)
+	_box("Tower crown", Vector3(-62, 69, -105), Vector3(22, 2, 22), Color(0.35, 0.68, 0.82), true)
+	_box("Park lawn", Vector3(88, 0.02, 0), Vector3(68, 0.12, 120), Color(0.12, 0.34, 0.17), true)
+	for i in range(18):
+		var x := 62.0 + float(i % 6) * 10.0
+		var z := -50.0 + float(i / 6) * 42.0
+		_tree(Vector3(x, 0, z))
+
+func _tree(pos: Vector3) -> void:
+	_box("Tree trunk", pos + Vector3(0, 1.5, 0), Vector3(0.7, 3, 0.7), Color(0.24, 0.13, 0.07), true)
+	var crown := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 2.0
+	sphere.height = 4.0
+	crown.mesh = sphere
+	crown.position = pos + Vector3(0, 4.0, 0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.08, 0.28, 0.12)
+	mat.roughness = 0.95
+	crown.material_override = mat
+	add_child(crown)
+
+func _spawn_traffic() -> void:
+	for i in range(8):
+		var traffic_car := Node3D.new()
+		var body := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.8, 0.85, 3.6)
+		body.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = [Color(0.08, 0.28, 0.62), Color(0.72, 0.72, 0.68), Color(0.72, 0.12, 0.04), Color(0.08, 0.08, 0.09)][i % 4]
+		mat.metallic = 0.55
+		mat.roughness = 0.28
+		body.material_override = mat
+		traffic_car.add_child(body)
+		add_child(traffic_car)
+		traffic_car.position = Vector3(-5 if i % 2 == 0 else 5, 0.75, -175 + i * 42)
+		traffic.append(traffic_car)
+		traffic_routes.append(PackedVector3Array([Vector3(traffic_car.position.x, 0.75, -205), Vector3(traffic_car.position.x, 0.75, 205)]))
+
+func _box(label: String, pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
+	var parent: Node3D
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = label
+		parent = body
+	else:
+		parent = Node3D.new()
+	parent.position = pos
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
-	var mat = StandardMaterial3D.new()
+	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.roughness = 0.82
+	mat.roughness = 0.78
 	mesh.material_override = mat
-	body.add_child(mesh)
-	var shape = CollisionShape3D.new()
-	var collision = BoxShape3D.new()
-	collision.size = size
-	shape.shape = collision
-	body.add_child(shape)
-	add_child(body)
+	parent.add_child(mesh)
+	if solid:
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision.shape = shape
+		parent.add_child(collision)
+	add_child(parent)

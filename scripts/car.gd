@@ -1,118 +1,165 @@
-extends CharacterBody3D
+extends RigidBody3D
 
-@export var acceleration := 20.0
-@export var max_speed := 32.0
-@export var reverse_speed := 9.0
-@export var braking := 34.0
-@export var coast_drag := 8.0
-@export var steering_rate := 1.65
-@export var lateral_grip := 7.5
+@export var engine_force := 1150.0
+@export var brake_force := 1850.0
+@export var max_speed_kmh := 185.0
+@export var steering_angle := 0.48
+@export var suspension_rest := 0.48
+@export var suspension_travel := 0.28
+@export var spring_strength := 34000.0
+@export var damper_strength := 4200.0
+@export var lateral_grip := 8.5
 
-var speed := 0.0
-var visual: Node3D
+var wheels: Array[RayCast3D] = []
+var wheel_visuals: Array[MeshInstance3D] = []
+var front_visuals: Array[Node3D] = []
 var camera_pivot: Node3D
-var wheels: Array[MeshInstance3D] = []
+var chase_camera: Camera3D
+var cockpit_camera: Camera3D
+var steer_value := 0.0
+var current_speed := 0.0
+var handbrake_active := false
+var camera_mode := 0
 
 func _ready() -> void:
-	_build_collision()
-	_build_car()
-	_build_camera()
+	mass = 1320.0
+	gravity_scale = 1.0
+	linear_damp = 0.08
+	angular_damp = 1.8
+	continuous_cd = true
+	can_sleep = false
+	_build_body()
+	_build_wheels()
+	_build_cameras()
 
 func _physics_process(delta: float) -> void:
 	var throttle := Input.get_action_strength("accelerate")
 	var brake_input := Input.get_action_strength("brake")
-	if throttle > 0.0:
-		speed = move_toward(speed, max_speed, acceleration * throttle * delta)
-	elif brake_input > 0.0:
-		if speed > 1.0:
-			speed = move_toward(speed, 0.0, braking * brake_input * delta)
-		else:
-			speed = move_toward(speed, -reverse_speed, acceleration * brake_input * delta)
-	else:
-		speed = move_toward(speed, 0.0, coast_drag * delta)
-
-	var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
-	var speed_factor: float = clampf(abs(speed) / 5.0, 0.0, 1.0)
-	if abs(speed) > 0.35:
-		rotate_y(-steer * steering_rate * speed_factor * delta * sign(speed))
-
+	handbrake_active = Input.get_action_strength("handbrake") > 0.1
+	var steer_input := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+	steer_value = move_toward(steer_value, steer_input, delta * 2.8)
+	current_speed = linear_velocity.length() * 3.6
+	var speed_ratio := clampf(current_speed / max_speed_kmh, 0.0, 1.0)
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
-	var lateral_speed := velocity.dot(right)
-	var vertical_speed := velocity.y
-	velocity = forward * speed
-	velocity += right * move_toward(lateral_speed, 0.0, lateral_grip * delta)
-	velocity.y = vertical_speed - 22.0 * delta
-	move_and_slide()
 
-	if is_on_floor() and velocity.y < 0.0:
-		velocity.y = -0.5
-	if visual:
-		visual.rotation.z = lerp(visual.rotation.z, -steer * 0.025 * speed_factor, delta * 5.0)
-	for wheel in wheels:
-		wheel.rotate_x(speed * delta / 0.38)
+	for i in range(wheels.size()):
+		var ray := wheels[i]
+		var visual := wheel_visuals[i]
+		var is_front := i < 2
+		var local_pos := ray.position
+		var steer_yaw := -steer_value * steering_angle if is_front else 0.0
+		visual.rotation.y = steer_yaw
+		if ray.is_colliding():
+			var hit_point := ray.get_collision_point()
+			var offset := hit_point - global_position
+			var suspension_length := global_position.distance_to(hit_point) - 0.34
+			var compression := clampf(suspension_rest - suspension_length, 0.0, suspension_travel + suspension_rest)
+			var point_velocity := get_velocity_at_local_position(offset)
+			var spring_force := compression * spring_strength - point_velocity.y * damper_strength
+			apply_force(Vector3.UP * maxf(0.0, spring_force), offset)
+
+			var wheel_forward := -global_transform.basis.z
+			var wheel_right := global_transform.basis.x
+			if is_front:
+				wheel_forward = (global_transform.basis * Basis(Vector3.UP, steer_yaw)) * Vector3.FORWARD
+				wheel_right = (global_transform.basis * Basis(Vector3.UP, steer_yaw)) * Vector3.RIGHT
+			var side_speed := point_velocity.dot(wheel_right)
+			var grip := lateral_grip * (0.34 if handbrake_active and not is_front else 1.0)
+			apply_force(-wheel_right * side_speed * mass * grip, offset)
+			if not is_front:
+				var drive := throttle * engine_force
+				if current_speed < max_speed_kmh or throttle < 0.01:
+					apply_force(wheel_forward * drive, offset)
+			if brake_input > 0.01:
+				var longitudinal := point_velocity.dot(wheel_forward)
+				apply_force(-wheel_forward * signf(longitudinal) * minf(absf(longitudinal) * brake_force, brake_force), offset)
+			if handbrake_active and not is_front:
+				var longitudinal := point_velocity.dot(wheel_forward)
+				apply_force(-wheel_forward * longitudinal * mass * 2.8, offset)
+			visual.visible = true
+		else:
+			visual.visible = false
+
+		var spin := current_speed * delta * 0.035
+		visual.rotate_object_local(Vector3.RIGHT, spin)
+
+func _process(delta: float) -> void:
+	if camera_pivot:
+		var target := global_position + Vector3(0, 2.1, 0)
+		camera_pivot.global_position = camera_pivot.global_position.lerp(target, 1.0 - exp(-5.5 * delta))
+		camera_pivot.global_rotation.y = lerp_angle(camera_pivot.global_rotation.y, global_rotation.y, 1.0 - exp(-4.0 * delta))
 
 func get_speed_kmh() -> int:
-	return int(round(abs(speed) * 3.6))
+	return int(round(current_speed))
 
-func _build_collision() -> void:
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.9, 1.15, 4.0)
-	shape.shape = box
-	shape.position.y = 0.62
-	add_child(shape)
-	floor_snap_length = 0.35
-	floor_max_angle = deg_to_rad(50.0)
+func toggle_camera() -> void:
+	camera_mode = (camera_mode + 1) % 2
+	chase_camera.current = camera_mode == 0
+	cockpit_camera.current = camera_mode == 1
 
-func _build_car() -> void:
-	visual = Node3D.new()
-	add_child(visual)
-	_part(Vector3(0,0.65,0), Vector3(2.0,0.65,4.1), Color(0.78,0.08,0.055))
-	_part(Vector3(0,1.13,-0.25), Vector3(1.55,0.58,1.9), Color(0.12,0.20,0.26))
-	for x in [-1.0, 1.0]:
-		for z in [-1.35, 1.35]:
+func _build_body() -> void:
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.92, 0.72, 4.25)
+	collision.shape = shape
+	collision.position.y = 0.62
+	add_child(collision)
+	_add_box(Vector3(0, 0.62, 0), Vector3(2.0, 0.58, 4.15), Color(0.72, 0.035, 0.025), 0.28, 0.32)
+	_add_box(Vector3(0, 1.12, -0.24), Vector3(1.52, 0.56, 1.92), Color(0.055, 0.12, 0.17), 0.18, 0.16)
+	_add_box(Vector3(0, 0.42, -2.08), Vector3(1.55, 0.14, 0.12), Color(1.0, 0.82, 0.52), 0.1, 0.25)
+	_add_box(Vector3(0, 0.42, 2.08), Vector3(1.55, 0.14, 0.12), Color(0.95, 0.015, 0.01), 0.1, 0.25)
+
+func _build_wheels() -> void:
+	for x in [-0.98, 0.98]:
+		for z in [-1.38, 1.38]:
+			var ray := RayCast3D.new()
+			ray.position = Vector3(x, 0.1, z)
+			ray.target_position = Vector3(0, -(suspension_rest + suspension_travel + 0.35), 0)
+			ray.add_exception(self)
+			ray.enabled = true
+			add_child(ray)
+			wheels.append(ray)
 			var wheel := MeshInstance3D.new()
 			var mesh := CylinderMesh.new()
-			mesh.top_radius = 0.38
-			mesh.bottom_radius = 0.38
-			mesh.height = 0.24
+			mesh.top_radius = 0.37
+			mesh.bottom_radius = 0.37
+			mesh.height = 0.25
 			wheel.mesh = mesh
-			wheel.position = Vector3(x,0.38,z)
-			wheel.rotation.z = PI / 2.0
-			var material := StandardMaterial3D.new()
-			material.albedo_color = Color(0.025,0.028,0.035)
-			material.roughness = 0.88
-			wheel.material_override = material
-			visual.add_child(wheel)
-			wheels.append(wheel)
-	_part(Vector3(0,0.72,-2.08), Vector3(1.45,0.18,0.08), Color(1.0,0.72,0.28), 0.3)
-	_part(Vector3(0,0.72,2.08), Vector3(1.45,0.18,0.08), Color(0.9,0.025,0.02), 0.3)
+			wheel.rotation.z = PI * 0.5
+			wheel.position = ray.position + Vector3(0, -suspension_rest, 0)
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.018, 0.02, 0.024)
+			mat.roughness = 0.9
+			wheel.material_override = mat
+			add_child(wheel)
+			wheel_visuals.append(wheel)
 
-func _part(pos: Vector3, size: Vector3, color: Color, emission := 0.0) -> void:
+func _build_cameras() -> void:
+	camera_pivot = Node3D.new()
+	camera_pivot.position = Vector3(0, 2.0, 0)
+	add_child(camera_pivot)
+	chase_camera = Camera3D.new()
+	chase_camera.position = Vector3(0, 3.5, 8.8)
+	chase_camera.fov = 76.0
+	camera_pivot.add_child(chase_camera)
+	chase_camera.look_at(Vector3(0, 0.7, 0), Vector3.UP)
+	cockpit_camera = Camera3D.new()
+	cockpit_camera.position = Vector3(0, 1.42, -0.38)
+	cockpit_camera.rotation_degrees = Vector3(-4, 0, 0)
+	cockpit_camera.fov = 82.0
+	camera_pivot.add_child(cockpit_camera)
+	chase_camera.current = true
+
+func _add_box(pos: Vector3, size: Vector3, color: Color, metallic: float, roughness: float) -> void:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
 	mesh.position = pos
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.metallic = 0.48
-	material.roughness = 0.3
-	if emission > 0.0:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = emission
-	mesh.material_override = material
-	visual.add_child(mesh)
-
-func _build_camera() -> void:
-	camera_pivot = Node3D.new()
-	camera_pivot.position = Vector3(0, 3.0, 7.8)
-	add_child(camera_pivot)
-	var camera := Camera3D.new()
-	camera.current = true
-	camera.fov = 76.0
-	camera.position = Vector3(0, 0.9, 0)
-	camera_pivot.add_child(camera)
-	camera.look_at(global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.metallic = metallic
+	mat.roughness = roughness
+	mesh.material_override = mat
+	add_child(mesh)

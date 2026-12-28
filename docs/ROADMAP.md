@@ -1,32 +1,23 @@
-# Project Horizon — Roadmap
+# Project Horizon — Production Roadmap
 
-## Milestone 01: Playable driving prototype
-- [x] Godot project structure
-- [x] Procedural road and city blockout
-- [x] Player car and basic chase camera
-- [x] Touch driving buttons
-- [ ] Validate project in Godot headless CI
-- [ ] Run and verify on Android device
+## Combined foundation update
+- [x] Rigid-body vehicle base and four raycast suspension points
+- [x] Spring/damper suspension response and lateral tire grip
+- [x] Brake and handbrake input paths
+- [x] Chase and cockpit camera modes
+- [x] Expanded procedural city, boulevard network, park and landmark
+- [x] Basic moving ambient traffic
+- [x] Multi-touch mobile control layout and reset action
 
-## Milestone 02: Driving feel
-- [x] Add player collision shape and tune first-pass handling
-- [x] Basic wheel visuals and rotation
-- [x] Speedometer HUD
-- [ ] Suspension and advanced wheel physics
-- [ ] Camera smoothing and speed effects
-- [ ] Gear HUD and deeper vehicle tuning
+## Next production milestones
+- [ ] Validate all GDScript with Godot 4.4.1 headless editor and Android export
+- [ ] Tune suspension, tire curves, steering and braking against real-device playtests
+- [ ] Add traffic lane graph, collision avoidance and traffic signals
+- [ ] Add race events, checkpoint timing, route navigation and minimap
+- [ ] Add garage, vehicle selection, upgrades and persistent save data
+- [ ] Replace primitive geometry with licensed/original optimized 3D assets and PBR materials
+- [ ] Add terrain districts, world streaming, LOD, occlusion and mobile quality presets
+- [ ] Profile thermals, memory and frame pacing on target Android hardware
 
-## Milestone 03: Open-world systems
-- [ ] Traffic vehicles
-- [ ] Checkpoints and race events
-- [ ] Mini-map and navigation
-- [ ] Save settings and progress
-
-## Milestone 04: Visual upgrade
-- [ ] Original optimized vehicle and environment assets
-- [ ] Improved materials and lighting
-- [ ] LOD and visibility optimization
-- [ ] Performance profiling on Android devices
-
-## Build notes
-The repository currently contains Godot source files. No APK is claimed until an Android export is built and tested. The latest driving changes are source-level updates and still require a successful Godot validation run and Android device test.
+## Verification policy
+CI export success proves project import/export, not gameplay quality. A release candidate must also pass APK integrity checks and on-device installation, touch-input, physics, thermal and performance tests.
