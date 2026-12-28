@@ -115,6 +115,7 @@ func _build_world() -> void:
 	for x in range(-190, 191, 12):
 		_box("Cross lane dash", Vector3(x, 0.1, -65), Vector3(5, 0.025, 0.18), Color(0.95, 0.88, 0.62), false)
 		_box("Cross lane dash", Vector3(x, 0.1, 75), Vector3(5, 0.025, 0.18), Color(0.95, 0.88, 0.62), false)
+	_build_asset_roads()
 	_build_districts()
 	_build_landmarks()
 	var city_details := CityDetailPack.new()
@@ -123,6 +124,7 @@ func _build_world() -> void:
 
 func _build_districts() -> void:
 	var palette := [Color(0.29, 0.36, 0.43), Color(0.48, 0.42, 0.34), Color(0.24, 0.34, 0.39), Color(0.38, 0.39, 0.42)]
+	var building_ids := ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u"]
 	for side in [-1, 1]:
 		for i in range(15):
 			var z := -190.0 + float(i) * 26.0
@@ -130,17 +132,54 @@ func _build_districts() -> void:
 			var h := 10.0 + float((i * 13 + side * 7) % 8) * 3.8
 			var w := 10.0 + float(i % 3) * 3.5
 			var color: Color = palette[i % palette.size()]
-			_box("Building", Vector3(x, h * 0.5, z), Vector3(w, h, 13), color, true)
-			_box("Building roof trim", Vector3(x, h + 0.18, z), Vector3(w + 0.5, 0.36, 13.5), color.lightened(0.16), false)
-			_box("Building podium", Vector3(x, 1.0, z + 6.62), Vector3(w + 0.3, 2.0, 0.22), Color(0.08, 0.13, 0.17), false)
-			for window_index in range(3):
-				var wx := x - w * 0.34 + float(window_index) * w * 0.34
-				_box("Storefront glass", Vector3(wx, 1.25, z + 6.77), Vector3(2.1, 1.25, 0.08), Color(0.08, 0.32, 0.43), false)
-			_box("Roof service block", Vector3(x + w * 0.2, h + 1.0, z), Vector3(w * 0.28, 1.6, 3.2), color.darkened(0.22), false)
-			for floor_index in range(int(h / 3.0)):
-				for window_index in range(2):
-					_box("Facade glass", Vector3(x - w * 0.23 + window_index * w * 0.46, 1.8 + floor_index * 3.0, z + 6.56), Vector3(1.35, 1.0, 0.07), Color(0.18, 0.48, 0.64), false)
+			var model_id: String = building_ids[(i + (0 if side < 0 else 6)) % building_ids.size()]
+			var building := _instantiate_asset("res://assets/city/building-type-" + model_id + ".glb")
+			if building:
+				building.position = Vector3(x, 0.0, z)
+				var building_scale := 1.35 + float(i % 3) * 0.12
+				building.scale = Vector3.ONE * building_scale
+				building.rotation.y = PI if side > 0 else 0.0
+				add_child(building)
+			else:
+				_box("Building fallback", Vector3(x, h * 0.5, z), Vector3(w, h, 13), color, true)
+				_box("Building roof trim", Vector3(x, h + 0.18, z), Vector3(w + 0.5, 0.36, 13.5), color.lightened(0.16), false)
 			_box("Sidewalk", Vector3(x, 0.12, z + 10.5), Vector3(w + 5, 0.22, 3), Color(0.39, 0.41, 0.39), true)
+
+func _build_asset_roads() -> void:
+	var straight_path := "res://assets/roads/road-straight.glb"
+	if ResourceLoader.exists(straight_path):
+		for z in range(-198, 199, 18):
+			var segment := _instantiate_asset(straight_path)
+			if segment:
+				segment.position = Vector3(0, 0.09, float(z))
+				segment.scale = Vector3(1.8, 1.0, 1.8)
+				add_child(segment)
+	var crossing_path := "res://assets/roads/road-crossroad.glb"
+	if ResourceLoader.exists(crossing_path):
+		for z in [-65.0, 75.0]:
+			var crossing := _instantiate_asset(crossing_path)
+			if crossing:
+				crossing.position = Vector3(0, 0.10, z)
+				crossing.scale = Vector3(1.8, 1.0, 1.8)
+				add_child(crossing)
+	var lamp_path := "res://assets/roads/light-curved.glb"
+	if ResourceLoader.exists(lamp_path):
+		for z in range(-180, 181, 60):
+			for side in [-1.0, 1.0]:
+				var lamp := _instantiate_asset(lamp_path)
+				if lamp:
+					lamp.position = Vector3(side * 11.0, 0.0, float(z))
+					lamp.rotation.y = PI if side > 0.0 else 0.0
+					lamp.scale = Vector3.ONE * 1.5
+					add_child(lamp)
+
+func _instantiate_asset(path: String) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return null
+	return packed.instantiate() as Node3D
 
 func _build_landmarks() -> void:
 	_box("Horizon tower", Vector3(-62, 34, -105), Vector3(18, 68, 18), Color(0.12, 0.2, 0.27), true)
@@ -152,6 +191,12 @@ func _build_landmarks() -> void:
 		_tree(Vector3(x, 0, z))
 
 func _tree(pos: Vector3) -> void:
+	var tree := _instantiate_asset("res://assets/city/tree-large.glb")
+	if tree:
+		tree.position = pos
+		tree.scale = Vector3.ONE * 1.5
+		add_child(tree)
+		return
 	_box("Tree trunk", pos + Vector3(0, 1.5, 0), Vector3(0.7, 3, 0.7), Color(0.24, 0.13, 0.07), true)
 	var crown := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
@@ -166,18 +211,27 @@ func _tree(pos: Vector3) -> void:
 	add_child(crown)
 
 func _spawn_traffic() -> void:
+	var traffic_models := ["broadside", "longnote", "quickstep", "skipjack", "windshift"]
 	for i in range(8):
 		var traffic_car := Node3D.new()
-		var body := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(1.8, 0.85, 3.6)
-		body.mesh = mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = [Color(0.08, 0.28, 0.62), Color(0.72, 0.72, 0.68), Color(0.72, 0.12, 0.04), Color(0.08, 0.08, 0.09)][i % 4]
-		mat.metallic = 0.55
-		mat.roughness = 0.28
-		body.material_override = mat
-		traffic_car.add_child(body)
+		traffic_car.name = "TrafficCar_%02d" % i
+		var model_id: String = traffic_models[i % traffic_models.size()]
+		var model := _instantiate_asset("res://assets/cars/" + model_id + ".glb")
+		if model:
+			model.rotation.y = PI
+			model.scale = Vector3.ONE * 0.88
+			traffic_car.add_child(model)
+		else:
+			var body := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(1.8, 0.85, 3.6)
+			body.mesh = mesh
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = [Color(0.08, 0.28, 0.62), Color(0.72, 0.72, 0.68), Color(0.72, 0.12, 0.04), Color(0.08, 0.08, 0.09)][i % 4]
+			mat.metallic = 0.55
+			mat.roughness = 0.28
+			body.material_override = mat
+			traffic_car.add_child(body)
 		add_child(traffic_car)
 		traffic_car.position = Vector3(-5 if i % 2 == 0 else 5, 0.75, -175 + i * 42)
 		traffic.append(traffic_car)

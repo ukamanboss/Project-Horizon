@@ -79,18 +79,21 @@ jobs:
           cp -a templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
 
+      - name: Download CC0 3D game assets
+        run: bash scripts/fetch_public_assets.sh
+
       - name: Import project
         run: godot --headless --editor --path . --quit
 
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/Project-Horizon-v1.apk
+          godot --headless --path . --export-debug "Android" build/Project-Horizon-v1.4.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Project-Horizon-v1-android
+          name: Project-Horizon-v1.4-android
           path: build/Project-Horizon-v1.apk
           if-no-files-found: error
           retention-days: 14

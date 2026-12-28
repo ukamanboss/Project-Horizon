@@ -17,5 +17,7 @@ jobs:
         with:
           version: 4.4.1
           use-dotnet: false
+      - name: Download CC0 3D game assets
+        run: bash scripts/fetch_public_assets.sh
       - name: Import and validate project
         run: godot --headless --editor --path . --quit

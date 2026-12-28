@@ -32,8 +32,11 @@ func _ready() -> void:
 	angular_damp = 1.8
 	continuous_cd = true
 	can_sleep = false
-	_build_body()
-	_build_wheels()
+	_build_collision()
+	var has_imported_car := _build_imported_car()
+	if not has_imported_car:
+		_build_body()
+		_build_wheels()
 	_build_cameras()
 
 func _physics_process(delta: float) -> void:
@@ -102,13 +105,31 @@ func toggle_camera() -> void:
 	chase_camera.current = camera_mode == 0
 	cockpit_camera.current = camera_mode == 1
 
-func _build_body() -> void:
+func _build_collision() -> void:
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.92, 0.62, 4.25)
 	collision.shape = shape
 	collision.position.y = 0.62
 	add_child(collision)
+
+func _build_imported_car() -> bool:
+	var model_path := "res://assets/cars/bluehour.glb"
+	if not ResourceLoader.exists(model_path):
+		return false
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		return false
+	var model := packed.instantiate() as Node3D
+	if model == null:
+		return false
+	model.name = "BlueHourImported3D"
+	model.rotation.y = PI
+	model.scale = Vector3.ONE
+	add_child(model)
+	return true
+
+func _build_body() -> void:
 	body_paint = StandardMaterial3D.new()
 	body_paint.albedo_color = paint_colors[paint_index]
 	body_paint.metallic = 0.72
