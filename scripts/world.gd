@@ -14,6 +14,7 @@ var hud_ref: CanvasLayer
 func _ready() -> void:
 	_setup_input()
 	_build_environment()
+	_build_fallback_camera()
 	_build_world()
 	_spawn_player()
 	_spawn_traffic()
@@ -83,8 +84,6 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.1
-	env.ssao_enabled = true
-	env.ssil_enabled = true
 	env.glow_enabled = true
 	world_env.environment = env
 	add_child(world_env)
@@ -93,6 +92,17 @@ func _build_environment() -> void:
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	add_child(sun)
+
+
+func _build_fallback_camera() -> void:
+	# Keep a valid active camera available even if the vehicle camera fails to initialize.
+	var fallback_camera := Camera3D.new()
+	fallback_camera.name = "WorldFallbackCamera"
+	fallback_camera.position = Vector3(0, 11, 24)
+	fallback_camera.fov = 72.0
+	add_child(fallback_camera)
+	fallback_camera.look_at(Vector3(0, 1, -18), Vector3.UP)
+	fallback_camera.current = true
 
 func _build_world() -> void:
 	_box("Terrain", Vector3(0, -0.45, 0), Vector3(440, 0.7, 440), Color(0.16, 0.27, 0.19), true)
