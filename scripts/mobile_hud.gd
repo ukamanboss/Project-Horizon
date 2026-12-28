@@ -44,7 +44,10 @@ func _build_hud() -> void:
 	speed_label.anchor_right = 1.0
 	speed_label.offset_left = -178
 	speed_label.offset_right = -24
-	speed_label.add_theme_font_size_override("font_size", 38)
+	speed_label.add_theme_font_size_override("font_size", 46)
+	speed_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	speed_label.add_theme_constant_override("shadow_offset_x", 2)
+	speed_label.add_theme_constant_override("shadow_offset_y", 2)
 	speed_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
 	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(speed_label)
@@ -77,7 +80,7 @@ func _build_hud() -> void:
 	minimap.player_ref = player
 	root.add_child(minimap)
 	race_label = Label.new()
-	race_label.text = "FREE DRIVE"
+	race_label.text = "HORIZON  /  FREE DRIVE"
 	race_label.anchor_left = 0.5
 	race_label.anchor_right = 0.5
 	race_label.offset_left = -90
@@ -85,7 +88,10 @@ func _build_hud() -> void:
 	race_label.offset_top = 20
 	race_label.offset_bottom = 48
 	race_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	race_label.add_theme_font_size_override("font_size", 15)
+	race_label.add_theme_font_size_override("font_size", 16)
+	race_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	race_label.add_theme_constant_override("shadow_offset_x", 1)
+	race_label.add_theme_constant_override("shadow_offset_y", 2)
 	race_label.add_theme_color_override("font_color", Color(0.8, 0.94, 1.0))
 	root.add_child(race_label)
 	_add_action_button(root, "RACE", Vector2(0.36, 0.88), Vector2(0.49, 0.97), _start_race)
@@ -96,6 +102,8 @@ func _build_hud() -> void:
 func _add_hold_button(parent: Control, title: String, a: Vector2, b: Vector2, action: String, tint: Color) -> void:
 	var button := Button.new()
 	button.text = title
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.anchor_left = a.x
 	button.anchor_top = a.y
 	button.anchor_right = b.x
@@ -108,13 +116,16 @@ func _add_hold_button(parent: Control, title: String, a: Vector2, b: Vector2, ac
 	button.add_theme_color_override("font_color", Color.WHITE)
 	var style := StyleBoxFlat.new()
 	style.bg_color = tint
-	style.border_color = Color(0.32, 0.76, 1.0, 0.9)
+	style.border_color = Color(0.42, 0.82, 1.0, 0.95)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(18)
+	style.set_corner_radius_all(22)
+	style.shadow_color = Color(0, 0, 0, 0.35)
+	style.shadow_size = 7
 	button.add_theme_stylebox_override("normal", style)
 	var pressed := style.duplicate()
 	pressed.bg_color = tint.lightened(0.22)
 	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover", pressed)
 	button.button_down.connect(_set_mobile_control.bind(action, true))
 	button.button_up.connect(_set_mobile_control.bind(action, false))
 	parent.add_child(button)
@@ -160,5 +171,15 @@ func _add_action_button(parent: Control, title: String, a: Vector2, b: Vector2, 
 	button.offset_right = -2
 	button.offset_bottom = -2
 	button.add_theme_font_size_override("font_size", 13)
+	button.focus_mode = Control.FOCUS_NONE
+	var action_style := StyleBoxFlat.new()
+	action_style.bg_color = Color(0.025, 0.075, 0.11, 0.82)
+	action_style.border_color = Color(0.25, 0.72, 0.9, 0.9)
+	action_style.set_border_width_all(1)
+	action_style.set_corner_radius_all(12)
+	button.add_theme_stylebox_override("normal", action_style)
+	button.add_theme_stylebox_override("hover", action_style)
+	button.add_theme_stylebox_override("pressed", action_style)
+	button.add_theme_color_override("font_color", Color(0.9, 0.97, 1.0))
 	button.pressed.connect(callback)
 	parent.add_child(button)
