@@ -94,6 +94,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Project-Horizon-v1.4-android
-          path: build/Project-Horizon-v1.apk
+          path: build/Project-Horizon-v1.4.apk
           if-no-files-found: error
           retention-days: 14
