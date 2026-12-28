@@ -40,7 +40,10 @@ func _ready() -> void:
 	var has_imported_car := _build_imported_car()
 	if not has_imported_car:
 		_build_body()
-		_build_wheels()
+	# Always create wheel geometry: imported GLBs can omit wheel meshes or use unusual pivots.
+	_build_wheels()
+	if not has_imported_car:
+		push_warning("Player car GLB unavailable or invalid; using visible procedural sports car.")
 	_build_cameras()
 	_build_audio()
 	_build_vfx()
@@ -145,15 +148,46 @@ func _build_imported_car() -> bool:
 		return false
 	var packed := load(model_path) as PackedScene
 	if packed == null:
+		push_warning("Player car GLB could not be loaded.")
 		return false
 	var model := packed.instantiate() as Node3D
 	if model == null:
 		return false
 	model.name = "BlueHourImported3D"
 	model.rotation.y = PI
-	model.scale = Vector3.ONE
 	add_child(model)
+
+	# Normalize arbitrary public GLB origins/scales to the game's chassis dimensions.
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_car_meshes(model, mesh_nodes)
+	var have_bounds := false
+	var bounds := AABB()
+	for mesh_node in mesh_nodes:
+		if mesh_node.mesh == null or not mesh_node.visible:
+			continue
+		var relative_transform: Transform3D = model.global_transform.affine_inverse() * mesh_node.global_transform
+		var mesh_bounds: AABB = mesh_node.get_aabb() * relative_transform
+		if not have_bounds:
+			bounds = mesh_bounds
+			have_bounds = true
+		else:
+			bounds = bounds.merge(mesh_bounds)
+	if not have_bounds or bounds.size.x < 0.05 or bounds.size.y < 0.05 or bounds.size.z < 0.05:
+		model.queue_free()
+		push_warning("Player car GLB contains no usable visible mesh; using fallback car.")
+		return false
+
+	var target_size := Vector3(1.95, 1.42, 4.15)
+	var uniform_scale := minf(target_size.x / bounds.size.x, minf(target_size.y / bounds.size.y, target_size.z / bounds.size.z))
+	model.scale = Vector3.ONE * uniform_scale
+	model.position = Vector3(0.0, 0.68, 0.0) - bounds.get_center() * uniform_scale
 	return true
+
+func _collect_car_meshes(node: Node, output: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		output.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_car_meshes(child, output)
 
 func _build_body() -> void:
 	body_paint = StandardMaterial3D.new()
