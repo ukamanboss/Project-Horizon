@@ -66,7 +66,7 @@ func _spawn_player() -> void:
 	var car := RigidBody3D.new()
 	car.name = "PlayerCar"
 	car.set_script(CarScript)
-	car.position = Vector3(0, 0.8, 12)
+	car.position = Vector3(0, 1.05, 12)
 	add_child(car)
 
 func _build_environment() -> void:
@@ -128,9 +128,15 @@ func _build_districts() -> void:
 			var z := -190.0 + float(i) * 26.0
 			var x := float(side) * (24.0 + float(i % 3) * 8.0)
 			var h := 10.0 + float((i * 13 + side * 7) % 8) * 3.8
-			var w := 9.0 + float(i % 3) * 3.0
+			var w := 10.0 + float(i % 3) * 3.5
 			var color: Color = palette[i % palette.size()]
 			_box("Building", Vector3(x, h * 0.5, z), Vector3(w, h, 13), color, true)
+			_box("Building roof trim", Vector3(x, h + 0.18, z), Vector3(w + 0.5, 0.36, 13.5), color.lightened(0.16), false)
+			_box("Building podium", Vector3(x, 1.0, z + 6.62), Vector3(w + 0.3, 2.0, 0.22), Color(0.08, 0.13, 0.17), false)
+			for window_index in range(3):
+				var wx := x - w * 0.34 + float(window_index) * w * 0.34
+				_box("Storefront glass", Vector3(wx, 1.25, z + 6.77), Vector3(2.1, 1.25, 0.08), Color(0.08, 0.32, 0.43), false)
+			_box("Roof service block", Vector3(x + w * 0.2, h + 1.0, z), Vector3(w * 0.28, 1.6, 3.2), color.darkened(0.22), false)
 			for floor_index in range(int(h / 3.0)):
 				for window_index in range(2):
 					_box("Facade glass", Vector3(x - w * 0.23 + window_index * w * 0.46, 1.8 + floor_index * 3.0, z + 6.56), Vector3(1.35, 1.0, 0.07), Color(0.18, 0.48, 0.64), false)
