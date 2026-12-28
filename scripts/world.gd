@@ -181,6 +181,37 @@ func _instantiate_asset(path: String) -> Node3D:
 		return null
 	return packed.instantiate() as Node3D
 
+func _fit_traffic_model(model: Node3D) -> bool:
+	# Mint models arrive in metres, but their origins and scales differ.
+	# Fit the complete visible mesh into a consistent 4.15 m traffic-car envelope.
+	var mesh_nodes: Array[MeshInstance3D] = []
+	_collect_mesh_instances(model, mesh_nodes)
+	var have_bounds := false
+	var bounds := AABB()
+	for mesh_node in mesh_nodes:
+		if mesh_node.mesh == null or not mesh_node.visible:
+			continue
+		var relative_transform: Transform3D = model.global_transform.affine_inverse() * mesh_node.global_transform
+		var mesh_bounds: AABB = mesh_node.get_aabb() * relative_transform
+		if not have_bounds:
+			bounds = mesh_bounds
+			have_bounds = true
+		else:
+			bounds = bounds.merge(mesh_bounds)
+	if not have_bounds or bounds.size.x < 0.05 or bounds.size.y < 0.05 or bounds.size.z < 0.05:
+		return false
+	var target_size := Vector3(1.95, 1.38, 4.15)
+	var fit_scale := minf(target_size.x / bounds.size.x, minf(target_size.y / bounds.size.y, target_size.z / bounds.size.z))
+	model.scale = Vector3.ONE * fit_scale
+	model.position = Vector3(0.0, 0.69, 0.0) - bounds.get_center() * fit_scale
+	return true
+
+func _collect_mesh_instances(node: Node, output: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		output.append(node as MeshInstance3D)
+	for child in node.get_children():
+		_collect_mesh_instances(child, output)
+
 func _build_landmarks() -> void:
 	_box("Horizon tower", Vector3(-62, 34, -105), Vector3(18, 68, 18), Color(0.12, 0.2, 0.27), true)
 	_box("Tower crown", Vector3(-62, 69, -105), Vector3(22, 2, 22), Color(0.35, 0.68, 0.82), true)
@@ -219,13 +250,16 @@ func _spawn_traffic() -> void:
 		var model := _instantiate_asset("res://assets/cars/" + model_id + ".glb")
 		if model:
 			model.rotation.y = PI
-			model.scale = Vector3.ONE * 0.88
 			traffic_car.add_child(model)
-		else:
+			if not _fit_traffic_model(model):
+				model.queue_free()
+				model = null
+		if model == null:
 			var body := MeshInstance3D.new()
 			var mesh := BoxMesh.new()
 			mesh.size = Vector3(1.8, 0.85, 3.6)
 			body.mesh = mesh
+			body.position.y = 0.69
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = [Color(0.08, 0.28, 0.62), Color(0.72, 0.72, 0.68), Color(0.72, 0.12, 0.04), Color(0.08, 0.08, 0.09)][i % 4]
 			mat.metallic = 0.55
@@ -233,9 +267,9 @@ func _spawn_traffic() -> void:
 			body.material_override = mat
 			traffic_car.add_child(body)
 		add_child(traffic_car)
-		traffic_car.position = Vector3(-5 if i % 2 == 0 else 5, 0.75, -175 + i * 42)
+		traffic_car.position = Vector3(-5 if i % 2 == 0 else 5, 0.0, -175 + i * 42)
 		traffic.append(traffic_car)
-		traffic_routes.append(PackedVector3Array([Vector3(traffic_car.position.x, 0.75, -205), Vector3(traffic_car.position.x, 0.75, 205)]))
+		traffic_routes.append(PackedVector3Array([Vector3(traffic_car.position.x, 0.0, -205), Vector3(traffic_car.position.x, 0.0, 205)]))
 
 func _box(label: String, pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
 	var parent: Node3D
