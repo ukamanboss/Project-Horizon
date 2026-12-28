@@ -37,56 +37,38 @@ func _ready() -> void:
 	_build_cameras()
 
 func _physics_process(delta: float) -> void:
+	# Reliable arcade driving forces: independent of suspension ray hit state.
 	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if mobile_controls["accelerate"] else 0.0)
 	var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if mobile_controls["brake"] else 0.0)
 	handbrake_active = Input.get_action_strength("handbrake") > 0.1 or mobile_controls["handbrake"]
 	var steer_input := maxf(Input.get_action_strength("steer_right"), 1.0 if mobile_controls["steer_right"] else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if mobile_controls["steer_left"] else 0.0)
-	steer_value = move_toward(steer_value, steer_input, delta * 2.8)
-	current_speed = linear_velocity.length() * 3.6
-	var speed_ratio := clampf(current_speed / max_speed_kmh, 0.0, 1.0)
+	steer_value = move_toward(steer_value, steer_input, delta * 3.2)
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
+	var forward_speed := linear_velocity.dot(forward)
+	current_speed = linear_velocity.length() * 3.6
+	var speed_ratio := clampf(absf(forward_speed) / (max_speed_kmh / 3.6), 0.0, 1.0)
 
-	for i in range(wheels.size()):
-		var ray := wheels[i]
-		var visual := wheel_visuals[i]
-		var is_front := i < 2
-		var local_pos := ray.position
-		var steer_yaw := -steer_value * steering_angle if is_front else 0.0
-		visual.rotation.y = steer_yaw
-		if ray.is_colliding():
-			var hit_point := ray.get_collision_point()
-			var offset := hit_point - global_position
-			var suspension_length := global_position.distance_to(hit_point) - 0.34
-			var compression := clampf(suspension_rest - suspension_length, 0.0, suspension_travel + suspension_rest)
-			var point_velocity := get_velocity_at_local_position(offset)
-			var spring_force := compression * spring_strength - point_velocity.y * damper_strength
-			apply_force(Vector3.UP * maxf(0.0, spring_force), offset)
-
-			var wheel_forward := -global_transform.basis.z
-			var wheel_right := global_transform.basis.x
-			if is_front:
-				wheel_forward = (global_transform.basis * Basis(Vector3.UP, steer_yaw)) * Vector3.FORWARD
-				wheel_right = (global_transform.basis * Basis(Vector3.UP, steer_yaw)) * Vector3.RIGHT
-			var side_speed := point_velocity.dot(wheel_right)
-			var grip := lateral_grip * (0.34 if handbrake_active and not is_front else 1.0)
-			apply_force(-wheel_right * side_speed * mass * grip, offset)
-			if not is_front:
-				var drive := throttle * engine_force
-				if current_speed < max_speed_kmh or throttle < 0.01:
-					apply_force(wheel_forward * drive, offset)
-			if brake_input > 0.01:
-				var longitudinal := point_velocity.dot(wheel_forward)
-				apply_force(-wheel_forward * signf(longitudinal) * minf(absf(longitudinal) * brake_force, brake_force), offset)
-			if handbrake_active and not is_front:
-				var longitudinal := point_velocity.dot(wheel_forward)
-				apply_force(-wheel_forward * longitudinal * mass * 2.8, offset)
-			visual.visible = true
-		else:
-			visual.visible = false
-
-		var spin := current_speed * delta * 0.035
-		visual.rotate_object_local(Vector3.RIGHT, spin)
+	if throttle > 0.0 and absf(forward_speed) < max_speed_kmh / 3.6:
+		apply_central_force(forward * throttle * engine_force * 2.2)
+	if brake_input > 0.0:
+		apply_central_force(-forward * signf(forward_speed) * brake_input * brake_force * 2.2)
+	if handbrake_active:
+		apply_central_force(-forward * forward_speed * 850.0)
+	# Reduce sideways sliding; handbrake deliberately loosens rear grip.
+	var side_speed := linear_velocity.dot(right)
+	var grip_force := 6.5 if not handbrake_active else 2.0
+	apply_central_force(-right * side_speed * mass * grip_force)
+	# Steering torque scales with speed and remains responsive at low speed.
+	var steer_strength := lerpf(0.45, 1.8, speed_ratio)
+	if absf(forward_speed) > 0.35:
+		apply_torque(Vector3.UP * -steer_value * steer_strength * signf(forward_speed) * mass)
+	# Keep the visual wheels attached and visibly steer the front pair.
+	for i in range(wheel_visuals.size()):
+		var wheel := wheel_visuals[i]
+		if i < 2:
+			wheel.rotation.y = -steer_value * steering_angle
+		wheel.rotate_object_local(Vector3.RIGHT, absf(forward_speed) * delta * 2.2)
 
 func _process(delta: float) -> void:
 	if camera_pivot:
@@ -114,7 +96,7 @@ func toggle_camera() -> void:
 func _build_body() -> void:
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.92, 0.72, 4.25)
+	shape.size = Vector3(1.92, 0.62, 4.25)
 	collision.shape = shape
 	collision.position.y = 0.62
 	add_child(collision)
@@ -123,6 +105,12 @@ func _build_body() -> void:
 	body_paint.metallic = 0.72
 	body_paint.roughness = 0.24
 	_add_box(Vector3(0, 0.62, 0), Vector3(2.0, 0.58, 4.15), Color(0.72, 0.035, 0.025), 0.28, 0.32)
+	_add_box(Vector3(0, 0.86, -1.36), Vector3(1.86, 0.28, 1.25), Color(0.68, 0.025, 0.018), 0.42, 0.24)
+	_add_box(Vector3(0, 0.86, 1.34), Vector3(1.86, 0.28, 1.18), Color(0.68, 0.025, 0.018), 0.42, 0.24)
+	_add_box(Vector3(0, 0.35, -2.16), Vector3(1.9, 0.12, 0.24), Color(0.025, 0.03, 0.04), 0.55, 0.22)
+	_add_box(Vector3(0, 0.38, 2.12), Vector3(1.92, 0.12, 0.22), Color(0.025, 0.03, 0.04), 0.55, 0.22)
+	_add_box(Vector3(0, 1.05, -0.92), Vector3(1.42, 0.06, 0.08), Color(0.12, 0.18, 0.22), 0.65, 0.18)
+	_add_box(Vector3(0, 1.05, 0.62), Vector3(1.42, 0.06, 0.08), Color(0.12, 0.18, 0.22), 0.65, 0.18)
 	for child in get_children():
 		if child is MeshInstance3D and child.mesh is BoxMesh and child.position == Vector3(0, 0.62, 0):
 			child.material_override = body_paint
@@ -183,16 +171,17 @@ func _build_cameras() -> void:
 	camera_pivot.position = Vector3(0, 2.0, 0)
 	add_child(camera_pivot)
 	chase_camera = Camera3D.new()
-	chase_camera.position = Vector3(0, 3.5, 8.8)
-	chase_camera.fov = 76.0
+	chase_camera.position = Vector3(0, 4.2, 10.8)
+	chase_camera.fov = 68.0
 	camera_pivot.add_child(chase_camera)
-	chase_camera.look_at(global_position + Vector3(0, 0.8, -1.5), Vector3.UP)
+	chase_camera.look_at(global_position + Vector3(0, 0.75, -1.0), Vector3.UP)
 	cockpit_camera = Camera3D.new()
 	cockpit_camera.position = Vector3(0, 1.42, -0.38)
 	cockpit_camera.rotation_degrees = Vector3(-4, 0, 0)
 	cockpit_camera.fov = 82.0
 	camera_pivot.add_child(cockpit_camera)
 	chase_camera.current = true
+	chase_camera.make_current()
 
 func _add_box(pos: Vector3, size: Vector3, color: Color, metallic: float, roughness: float) -> void:
 	var mesh := MeshInstance3D.new()
