@@ -32,7 +32,7 @@ func _physics_process(delta: float) -> void:
 		speed = move_toward(speed, 0.0, coast_drag * delta)
 
 	var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
-	var speed_factor := clamp(abs(speed) / 5.0, 0.0, 1.0)
+	var speed_factor: float = clampf(abs(speed) / 5.0, 0.0, 1.0)
 	if abs(speed) > 0.35:
 		rotate_y(-steer * steering_rate * speed_factor * delta * sign(speed))
 
