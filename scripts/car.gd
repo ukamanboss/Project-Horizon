@@ -125,6 +125,16 @@ func _build_body() -> void:
 	_add_box(Vector3(0, 0.42, -2.08), Vector3(1.55, 0.14, 0.12), Color(1.0, 0.82, 0.52), 0.1, 0.25)
 	_add_box(Vector3(0, 0.42, 2.08), Vector3(1.55, 0.14, 0.12), Color(0.95, 0.015, 0.01), 0.1, 0.25)
 
+	# Visible exterior details to make the player vehicle read as a 3D sports car.
+	_add_box(Vector3(0, 1.38, 0.62), Vector3(1.25, 0.08, 0.82), Color(0.025, 0.045, 0.06), 0.12, 0.18)
+	_add_box(Vector3(-1.08, 0.92, -0.82), Vector3(0.22, 0.12, 0.34), Color(0.08, 0.1, 0.12), 0.35, 0.22)
+	_add_box(Vector3(1.08, 0.92, -0.82), Vector3(0.22, 0.12, 0.34), Color(0.08, 0.1, 0.12), 0.35, 0.22)
+	_add_box(Vector3(-0.62, 0.66, -2.12), Vector3(0.42, 0.16, 0.08), Color(0.78, 0.92, 1.0), 0.15, 0.12)
+	_add_box(Vector3(0.62, 0.66, -2.12), Vector3(0.42, 0.16, 0.08), Color(0.78, 0.92, 1.0), 0.15, 0.12)
+	_add_box(Vector3(0, 0.82, 2.16), Vector3(1.82, 0.10, 0.12), Color(0.055, 0.06, 0.07), 0.45, 0.3)
+	_add_box(Vector3(-0.72, 0.98, 2.05), Vector3(0.08, 0.38, 0.08), Color(0.06, 0.07, 0.08), 0.4, 0.28)
+	_add_box(Vector3(0.72, 0.98, 2.05), Vector3(0.08, 0.38, 0.08), Color(0.06, 0.07, 0.08), 0.4, 0.28)
+
 func _build_wheels() -> void:
 	for x in [-0.98, 0.98]:
 		for z in [-1.38, 1.38]:
@@ -148,6 +158,19 @@ func _build_wheels() -> void:
 			mat.roughness = 0.9
 			wheel.material_override = mat
 			add_child(wheel)
+			var rim := MeshInstance3D.new()
+			var rim_mesh := CylinderMesh.new()
+			rim_mesh.top_radius = 0.19
+			rim_mesh.bottom_radius = 0.19
+			rim_mesh.height = 0.27
+			rim.mesh = rim_mesh
+			rim.rotation.z = PI * 0.5
+			var rim_mat := StandardMaterial3D.new()
+			rim_mat.albedo_color = Color(0.58, 0.64, 0.7)
+			rim_mat.metallic = 0.88
+			rim_mat.roughness = 0.2
+			rim.material_override = rim_mat
+			wheel.add_child(rim)
 			wheel_visuals.append(wheel)
 
 func _build_cameras() -> void:
