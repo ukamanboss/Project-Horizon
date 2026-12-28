@@ -37,33 +37,42 @@ func _ready() -> void:
 	_build_cameras()
 
 func _physics_process(delta: float) -> void:
-	# Reliable arcade driving forces: independent of suspension ray hit state.
+	# Deterministic arcade drivetrain: touch input directly changes chassis velocity.
 	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if mobile_controls["accelerate"] else 0.0)
 	var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if mobile_controls["brake"] else 0.0)
 	handbrake_active = Input.get_action_strength("handbrake") > 0.1 or mobile_controls["handbrake"]
 	var steer_input := maxf(Input.get_action_strength("steer_right"), 1.0 if mobile_controls["steer_right"] else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if mobile_controls["steer_left"] else 0.0)
-	steer_value = move_toward(steer_value, steer_input, delta * 3.2)
+	steer_value = move_toward(steer_value, steer_input, delta * 4.0)
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
 	var forward_speed := linear_velocity.dot(forward)
-	current_speed = linear_velocity.length() * 3.6
-	var speed_ratio := clampf(absf(forward_speed) / (max_speed_kmh / 3.6), 0.0, 1.0)
+	var max_speed := max_speed_kmh / 3.6
 
-	if throttle > 0.0 and absf(forward_speed) < max_speed_kmh / 3.6:
-		apply_central_force(forward * throttle * engine_force * 2.2)
-	if brake_input > 0.0:
-		apply_central_force(-forward * signf(forward_speed) * brake_input * brake_force * 2.2)
-	if handbrake_active:
-		apply_central_force(-forward * forward_speed * 850.0)
-	# Reduce sideways sliding; handbrake deliberately loosens rear grip.
+	if throttle > 0.0:
+		forward_speed = minf(forward_speed + 13.0 * throttle * delta, max_speed)
+	elif brake_input > 0.0:
+		forward_speed = move_toward(forward_speed, 0.0, 22.0 * brake_input * delta)
+	elif handbrake_active:
+		forward_speed = move_toward(forward_speed, 0.0, 12.0 * delta)
+	else:
+		forward_speed = move_toward(forward_speed, 0.0, 0.7 * delta)
+
 	var side_speed := linear_velocity.dot(right)
-	var grip_force := 6.5 if not handbrake_active else 2.0
-	apply_central_force(-right * side_speed * mass * grip_force)
-	# Steering torque scales with speed and remains responsive at low speed.
-	var steer_strength := lerpf(0.45, 1.8, speed_ratio)
-	if absf(forward_speed) > 0.35:
-		apply_torque(Vector3.UP * -steer_value * steer_strength * signf(forward_speed) * mass)
-	# Keep the visual wheels attached and visibly steer the front pair.
+	var grip := 7.0 if not handbrake_active else 2.2
+	var vertical_speed := linear_velocity.y
+	var horizontal_velocity := forward * forward_speed
+	horizontal_velocity -= right * side_speed * minf(grip * delta, 1.0)
+	linear_velocity = Vector3(horizontal_velocity.x, vertical_speed, horizontal_velocity.z)
+
+	var speed_ratio := clampf(absf(forward_speed) / max_speed, 0.0, 1.0)
+	var steer_strength := lerpf(0.35, 1.15, speed_ratio)
+	if absf(forward_speed) > 0.15:
+		angular_velocity.y = -steer_value * steer_strength * signf(forward_speed)
+	else:
+		angular_velocity.y = move_toward(angular_velocity.y, 0.0, delta * 2.0)
+	current_speed = absf(forward_speed) * 3.6
+
+	# Animate wheel visuals and steering.
 	for i in range(wheel_visuals.size()):
 		var wheel := wheel_visuals[i]
 		if i < 2:
@@ -157,7 +166,7 @@ func _build_wheels() -> void:
 			mesh.height = 0.25
 			wheel.mesh = mesh
 			wheel.rotation.z = PI * 0.5
-			wheel.position = ray.position + Vector3(0, -suspension_rest, 0)
+			wheel.position = ray.position + Vector3(0, 0.55, 0)
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color(0.018, 0.02, 0.024)
 			mat.roughness = 0.9
