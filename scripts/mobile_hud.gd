@@ -115,9 +115,13 @@ func _add_hold_button(parent: Control, title: String, a: Vector2, b: Vector2, ac
 	var pressed := style.duplicate()
 	pressed.bg_color = tint.lightened(0.22)
 	button.add_theme_stylebox_override("pressed", pressed)
-	button.button_down.connect(func(): Input.action_press(action))
-	button.button_up.connect(func(): Input.action_release(action))
+	button.button_down.connect(_set_mobile_control.bind(action, true))
+	button.button_up.connect(_set_mobile_control.bind(action, false))
 	parent.add_child(button)
+
+func _set_mobile_control(action: String, pressed: bool) -> void:
+	if is_instance_valid(player) and player.has_method("set_mobile_control"):
+		player.set_mobile_control(action, pressed)
 
 func _start_race() -> void:
 	var world := get_parent()
