@@ -18,6 +18,7 @@ var chase_camera: Camera3D
 var cockpit_camera: Camera3D
 var steer_value := 0.0
 var current_speed := 0.0
+var mobile_controls: Dictionary = {"accelerate": false, "brake": false, "steer_left": false, "steer_right": false, "handbrake": false}
 var handbrake_active := false
 var camera_mode := 0
 var body_paint: StandardMaterial3D
@@ -36,10 +37,10 @@ func _ready() -> void:
 	_build_cameras()
 
 func _physics_process(delta: float) -> void:
-	var throttle := Input.get_action_strength("accelerate")
-	var brake_input := Input.get_action_strength("brake")
-	handbrake_active = Input.get_action_strength("handbrake") > 0.1
-	var steer_input := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+	var throttle := maxf(Input.get_action_strength("accelerate"), 1.0 if mobile_controls["accelerate"] else 0.0)
+	var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if mobile_controls["brake"] else 0.0)
+	handbrake_active = Input.get_action_strength("handbrake") > 0.1 or mobile_controls["handbrake"]
+	var steer_input := maxf(Input.get_action_strength("steer_right"), 1.0 if mobile_controls["steer_right"] else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if mobile_controls["steer_left"] else 0.0)
 	steer_value = move_toward(steer_value, steer_input, delta * 2.8)
 	current_speed = linear_velocity.length() * 3.6
 	var speed_ratio := clampf(current_speed / max_speed_kmh, 0.0, 1.0)
@@ -92,6 +93,10 @@ func _process(delta: float) -> void:
 		var target := global_position + Vector3(0, 2.1, 0)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(target, 1.0 - exp(-5.5 * delta))
 		camera_pivot.global_rotation.y = lerp_angle(camera_pivot.global_rotation.y, global_rotation.y, 1.0 - exp(-4.0 * delta))
+
+func set_mobile_control(action: String, pressed: bool) -> void:
+	if mobile_controls.has(action):
+		mobile_controls[action] = pressed
 
 func get_speed_kmh() -> int:
 	return int(round(current_speed))
@@ -181,7 +186,7 @@ func _build_cameras() -> void:
 	chase_camera.position = Vector3(0, 3.5, 8.8)
 	chase_camera.fov = 76.0
 	camera_pivot.add_child(chase_camera)
-	chase_camera.look_at(Vector3(0, 0.7, 0), Vector3.UP)
+	chase_camera.look_at(global_position + Vector3(0, 0.8, -1.5), Vector3.UP)
 	cockpit_camera = Camera3D.new()
 	cockpit_camera.position = Vector3(0, 1.42, -0.38)
 	cockpit_camera.rotation_degrees = Vector3(-4, 0, 0)
