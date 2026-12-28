@@ -127,6 +127,18 @@ func _build_body() -> void:
 	_add_box(Vector3(0, 0.82, 2.16), Vector3(1.82, 0.10, 0.12), Color(0.055, 0.06, 0.07), 0.45, 0.3)
 	_add_box(Vector3(-0.72, 0.98, 2.05), Vector3(0.08, 0.38, 0.08), Color(0.06, 0.07, 0.08), 0.4, 0.28)
 	_add_box(Vector3(0.72, 0.98, 2.05), Vector3(0.08, 0.38, 0.08), Color(0.06, 0.07, 0.08), 0.4, 0.28)
+	# Sport-car silhouette details: sculpted side skirts, wheel arches, mirrors and aero.
+	for side in [-1.0, 1.0]:
+		_add_box(Vector3(side * 0.96, 0.43, 0.0), Vector3(0.12, 0.22, 2.75), Color(0.035, 0.045, 0.055), 0.48, 0.26)
+		_add_box(Vector3(side * 0.98, 0.72, -1.36), Vector3(0.12, 0.34, 0.92), Color(0.62, 0.025, 0.02), 0.42, 0.25)
+		_add_box(Vector3(side * 0.98, 0.72, 1.36), Vector3(0.12, 0.34, 0.92), Color(0.62, 0.025, 0.02), 0.42, 0.25)
+		_add_box(Vector3(side * 1.12, 1.12, -0.72), Vector3(0.28, 0.10, 0.24), Color(0.045, 0.055, 0.065), 0.7, 0.2)
+		_add_box(Vector3(side * 1.04, 0.58, -2.0), Vector3(0.12, 0.12, 0.32), Color(0.9, 0.82, 0.62), 0.15, 0.18)
+		_add_box(Vector3(side * 1.04, 0.58, 2.0), Vector3(0.12, 0.12, 0.32), Color(0.85, 0.02, 0.015), 0.15, 0.18)
+	_add_box(Vector3(0, 1.42, 1.72), Vector3(1.7, 0.10, 0.18), Color(0.025, 0.03, 0.04), 0.55, 0.22)
+	_add_box(Vector3(-0.68, 1.28, 1.72), Vector3(0.08, 0.26, 0.10), Color(0.025, 0.03, 0.04), 0.55, 0.22)
+	_add_box(Vector3(0.68, 1.28, 1.72), Vector3(0.08, 0.26, 0.10), Color(0.025, 0.03, 0.04), 0.55, 0.22)
+
 
 func _build_wheels() -> void:
 	for x in [-0.98, 0.98]:
