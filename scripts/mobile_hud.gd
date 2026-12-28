@@ -5,6 +5,7 @@ var speed_label: Label
 var gear_label: Label
 var race_label: Label
 var minimap: MiniMap
+var touch_actions: Dictionary = {}
 
 class MiniMap extends Control:
 	var player_ref: Node3D
@@ -29,7 +30,40 @@ func _process(_delta: float) -> void:
 		minimap.queue_redraw()
 	if is_instance_valid(player) and player.has_method("get_speed_kmh"):
 		speed_label.text = "%03d" % player.get_speed_kmh()
-		gear_label.text = "R" if player.get_speed_kmh() < 1 and Input.is_action_pressed("brake") else "D"
+		gear_label.text = player.get_gear_display() if player.has_method("get_gear_display") else "D"
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			touch_actions[event.index] = _touch_action_at(event.position)
+		else:
+			touch_actions.erase(event.index)
+		_apply_touch_actions()
+	elif event is InputEventScreenDrag and touch_actions.has(event.index):
+		touch_actions[event.index] = _touch_action_at(event.position)
+		_apply_touch_actions()
+
+func _touch_action_at(position: Vector2) -> String:
+	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return ""
+	var p := position / viewport_size
+	if p.y >= 0.79 and p.x >= 0.035 and p.x <= 0.15: return "steer_left"
+	if p.y >= 0.79 and p.x >= 0.16 and p.x <= 0.275: return "steer_right"
+	if p.y >= 0.82 and p.x >= 0.69 and p.x <= 0.82: return "brake"
+	if p.y >= 0.77 and p.x >= 0.835 and p.x <= 0.97: return "accelerate"
+	if p.y >= 0.86 and p.x >= 0.52 and p.x <= 0.675: return "handbrake"
+	if p.y >= 0.63 and p.y <= 0.77 and p.x >= 0.69 and p.x <= 0.82: return "reverse"
+	return ""
+
+func _apply_touch_actions() -> void:
+	for action in ["steer_left", "steer_right", "brake", "accelerate", "handbrake", "reverse"]:
+		var active := false
+		for finger_action in touch_actions.values():
+			if finger_action == action:
+				active = true
+				break
+		_set_mobile_control(action, active)
 
 func _build_hud() -> void:
 	var root := Control.new()
@@ -66,6 +100,7 @@ func _build_hud() -> void:
 	_add_hold_button(root, "◀", Vector2(0.035, 0.79), Vector2(0.15, 0.96), "steer_left", Color(0.08, 0.22, 0.32, 0.88))
 	_add_hold_button(root, "▶", Vector2(0.16, 0.79), Vector2(0.275, 0.96), "steer_right", Color(0.08, 0.22, 0.32, 0.88))
 	_add_hold_button(root, "BRAKE", Vector2(0.69, 0.82), Vector2(0.82, 0.96), "brake", Color(0.42, 0.12, 0.1, 0.9))
+	_add_hold_button(root, "REVERSE", Vector2(0.69, 0.63), Vector2(0.82, 0.77), "reverse", Color(0.32, 0.18, 0.08, 0.92))
 	_add_hold_button(root, "GO", Vector2(0.835, 0.77), Vector2(0.97, 0.96), "accelerate", Color(0.08, 0.38, 0.24, 0.92))
 	_add_hold_button(root, "HANDBRAKE", Vector2(0.52, 0.86), Vector2(0.675, 0.96), "handbrake", Color(0.26, 0.2, 0.08, 0.9))
 	minimap = MiniMap.new()
@@ -126,8 +161,6 @@ func _add_hold_button(parent: Control, title: String, a: Vector2, b: Vector2, ac
 	pressed.bg_color = tint.lightened(0.22)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover", pressed)
-	button.button_down.connect(_set_mobile_control.bind(action, true))
-	button.button_up.connect(_set_mobile_control.bind(action, false))
 	parent.add_child(button)
 
 func _set_mobile_control(action: String, pressed: bool) -> void:
@@ -155,7 +188,7 @@ func _switch_camera() -> void:
 
 func _reset_car() -> void:
 	if is_instance_valid(player):
-		player.global_position = Vector3(0, 0.8, 12)
+		player.global_position = Vector3(0, 0.15, 12)
 		player.linear_velocity = Vector3.ZERO
 		player.angular_velocity = Vector3.ZERO
 
