@@ -5,7 +5,7 @@ config_version=5
 config/name="Project Horizon"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="Project Horizon 1.4 — CC0 modular 3D city and sports cars."
+config/description="Project Horizon 1.5 — CC0 modular 3D city and sports cars."
 
 [display]
 window/size/viewport_width=1280
@@ -25,3 +25,5 @@ accelerate={"deadzone":0.2,"events":[{"physical_keycode":87},{"physical_keycode"
 brake={"deadzone":0.2,"events":[{"physical_keycode":83},{"physical_keycode":4194322}]}
 steer_left={"deadzone":0.2,"events":[{"physical_keycode":65},{"physical_keycode":4194319}]}
 steer_right={"deadzone":0.2,"events":[{"physical_keycode":68},{"physical_keycode":4194321}]}
+
+reverse={"deadzone":0.2,"events":[{"physical_keycode":82}]}
