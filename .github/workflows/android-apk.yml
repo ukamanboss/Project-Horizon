@@ -44,7 +44,7 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
           curl -L --fail -o templates.tpz https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
           unzip -q templates.tpz -d templates
-          cp templates/* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          cp -a templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
 
       - name: Import project
