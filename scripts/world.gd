@@ -23,7 +23,7 @@ func _ready() -> void:
 	add_child(hud_ref)
 
 func _setup_input() -> void:
-	for action in ["accelerate", "brake", "steer_left", "steer_right", "handbrake"]:
+	for action in ["accelerate", "brake", "steer_left", "steer_right", "handbrake", "reverse"]:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)
 
@@ -66,7 +66,7 @@ func _spawn_player() -> void:
 	var car := RigidBody3D.new()
 	car.name = "PlayerCar"
 	car.set_script(CarScript)
-	car.position = Vector3(0, 1.05, 12)
+	car.position = Vector3(0, 0.15, 12)
 	add_child(car)
 
 func _build_environment() -> void:
